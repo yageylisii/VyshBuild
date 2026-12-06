@@ -97,3 +97,6 @@ VYSHBUILD_GATEWAY_URL=http://localhost:8080 dotnet test VyshBuild.slnx
 Помощь с docker-compose
 
 Генерация тестовых данных для json файла для postman
+
+## Самостоятельное выполнение
+Архитектура, Solid принципы, Clean Architecture, докеры для микросервисов были выполнены самостоятельно основываясь на учебные семинары.
