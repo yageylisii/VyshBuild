@@ -1,0 +1,85 @@
+services:
+  file-storing-db:
+    image: postgres:16
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: filestoring
+    volumes:
+      - file_storing_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d filestoring"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  file-analysis-db:
+    image: postgres:16
+    ports:
+      - "5434:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fileanalysis
+    volumes:
+      - file_analysis_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U postgres -d fileanalysis"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  file-storing-service:
+    build:
+      context: ./FileStoringService
+      dockerfile: Dockerfile
+    ports:
+      - "5001:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      CONNECTIONSTRINGS__DEFAULTCONNECTION: Server=file-storing-db:5432;Database=filestoring;User Id=postgres;Password=postgres;
+      FileStorage__RootPath: /app/storage
+    volumes:
+      - file_storing_artifacts:/app/storage
+    depends_on:
+      file-storing-db:
+        condition: service_healthy
+
+  file-analysis-service:
+    build:
+      context: ./FileAnalysisService
+      dockerfile: Dockerfile
+    ports:
+      - "5002:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      CONNECTIONSTRINGS__DEFAULTCONNECTION: Server=file-analysis-db:5432;Database=fileanalysis;User Id=postgres;Password=postgres;
+      FileStoringApi__BaseUrl: http://file-storing-service:8080
+    depends_on:
+      file-analysis-db:
+        condition: service_healthy
+      file-storing-service:
+        condition: service_started
+
+  api-gateway:
+    build:
+      context: ./ApiGateway
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      FileStoringApi__BaseUrl: http://file-storing-service:8080
+      FileAnalysisApi__BaseUrl: http://file-analysis-service:8080
+    depends_on:
+      file-storing-service:
+        condition: service_started
+      file-analysis-service:
+        condition: service_started
+
+volumes:
+  file_storing_db_data:
+  file_analysis_db_data:
+  file_storing_artifacts:

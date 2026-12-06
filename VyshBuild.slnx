@@ -1,0 +1,25 @@
+<Solution>
+  <Folder Name="/FileStoringService/">
+    <Project Path="FileStoringService/FileStoringService.Models/FileStoringService.Models.csproj" />
+    <Project Path="FileStoringService/FileStoringService.UseCases/FileStoringService.UseCases.csproj" />
+    <Project Path="FileStoringService/FileStoringService.Infrastructure/FileStoringService.Infrastructure.csproj" />
+    <Project Path="FileStoringService/FileStoringService.Presentation/FileStoringService.Presentation.csproj" />
+    <Project Path="FileStoringService/FileStoringService.Host/FileStoringService.Host.csproj" />
+  </Folder>
+  <Folder Name="/FileAnalysisService/">
+    <Project Path="FileAnalysisService/FileAnalysisService.Models/FileAnalysisService.Models.csproj" />
+    <Project Path="FileAnalysisService/FileAnalysisService.UseCases/FileAnalysisService.UseCases.csproj" />
+    <Project Path="FileAnalysisService/FileAnalysisService.Infrastructure/FileAnalysisService.Infrastructure.csproj" />
+    <Project Path="FileAnalysisService/FileAnalysisService.Presentation/FileAnalysisService.Presentation.csproj" />
+    <Project Path="FileAnalysisService/FileAnalysisService.Host/FileAnalysisService.Host.csproj" />
+  </Folder>
+  <Folder Name="/ApiGateway/">
+    <Project Path="ApiGateway/ApiGateway.UseCases/ApiGateway.UseCases.csproj" />
+    <Project Path="ApiGateway/ApiGateway.Infrastructure/ApiGateway.Infrastructure.csproj" />
+    <Project Path="ApiGateway/ApiGateway.Presentation/ApiGateway.Presentation.csproj" />
+    <Project Path="ApiGateway/ApiGateway.Host/ApiGateway.Host.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="VyshBuild.Tests/VyshBuild.Tests.csproj" />
+  </Folder>
+</Solution>

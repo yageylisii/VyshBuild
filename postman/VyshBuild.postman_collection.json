@@ -1,0 +1,245 @@
+{
+  "info": {
+    "_postman_id": "a9d88b51-7e50-4c6e-91c2-5b1e6f7b9001",
+    "name": "ВышBuild — проверка домашних работ",
+    "description": "Postman-коллекция для демонстрации API микросервисной системы «ВышBuild» через единую точку входа API Gateway (http://localhost:8080).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "assignmentId",
+      "value": "hw-3",
+      "type": "string"
+    },
+    {
+      "key": "submissionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "reportId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "artifactId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Проверка доступности шлюза и сервисов",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        },
+        "description": "Проверяет доступность API Gateway, File Storing Service и File Analysis Service."
+      }
+    },
+    {
+      "name": "2. Отправка работы на проверку",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201 || pm.response.code === 200) {",
+              "    const json = pm.response.json();",
+              "    if (json.submission) {",
+              "        pm.collectionVariables.set('submissionId', json.submission.submissionId);",
+              "        pm.collectionVariables.set('reportId', json.submission.reportId);",
+              "        pm.collectionVariables.set('artifactId', json.submission.artifactId);",
+              "    }",
+              "} else if (pm.response.code === 503) {",
+              "    const json = pm.response.json();",
+              "    if (json.savedArtifactId) {",
+              "        pm.collectionVariables.set('artifactId', json.savedArtifactId);",
+              "    }",
+              "}"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "studentName",
+              "value": "Иванов Иван",
+              "type": "text"
+            },
+            {
+              "key": "assignmentId",
+              "value": "{{assignmentId}}",
+              "type": "text"
+            },
+            {
+              "key": "file",
+              "type": "file",
+              "src": "samples/good-csharp-project.zip",
+              "description": "Выберите архив из папки samples/ (например, good-csharp-project.zip или readme-only.zip)"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/submissions",
+          "host": ["{{baseUrl}}"],
+          "path": ["submissions"]
+        },
+        "description": "Отправка студенческой работы. Сохраняет артефакт в File Storing Service и синхронно запускает анализ в File Analysis Service."
+      }
+    },
+    {
+      "name": "3. Повторная проверка сохранённого файла",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"studentName\": \"Иванов Иван\",\n  \"assignmentId\": \"{{assignmentId}}\",\n  \"artifactId\": \"{{artifactId}}\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/submissions/reanalyze",
+          "host": ["{{baseUrl}}"],
+          "path": ["submissions", "reanalyze"]
+        },
+        "description": "Повторный запуск анализа по ранее сохранённому artifactId."
+      }
+    },
+    {
+      "name": "4. Список сдач",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/submissions?assignmentId={{assignmentId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["submissions"],
+          "query": [
+            {
+              "key": "assignmentId",
+              "value": "{{assignmentId}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Сдача по идентификатору",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/submissions/{{submissionId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["submissions", "{{submissionId}}"]
+        }
+      }
+    },
+    {
+      "name": "6. Отчёт в JSON по идентификатору",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/reports/{{reportId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["reports", "{{reportId}}"]
+        }
+      }
+    },
+    {
+      "name": "7. Карточка отчёта в HTML",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/reports/{{reportId}}/card",
+          "host": ["{{baseUrl}}"],
+          "path": ["reports", "{{reportId}}", "card"]
+        },
+        "description": "Возвращает визуальную HTML-карточку отчёта проверки на сборку."
+      }
+    },
+    {
+      "name": "8. Сводка по заданию в JSON",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/assignments/{{assignmentId}}/reports?latestOnly=false",
+          "host": ["{{baseUrl}}"],
+          "path": ["assignments", "{{assignmentId}}", "reports"],
+          "query": [
+            {
+              "key": "latestOnly",
+              "value": "false"
+            }
+          ]
+        },
+        "description": "Сводная аналитика по заданию для преподавателя (статусы проверок, статистика зелёных/красных билдов)."
+      }
+    },
+    {
+      "name": "9. Сводка преподавателя в HTML",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/assignments/{{assignmentId}}/dashboard?latestOnly=true",
+          "host": ["{{baseUrl}}"],
+          "path": ["assignments", "{{assignmentId}}", "dashboard"],
+          "query": [
+            {
+              "key": "latestOnly",
+              "value": "true"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "10. Сведения о файле",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/files/{{artifactId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["files", "{{artifactId}}"]
+        }
+      }
+    },
+    {
+      "name": "11. Скачать файл",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/files/{{artifactId}}/download",
+          "host": ["{{baseUrl}}"],
+          "path": ["files", "{{artifactId}}", "download"]
+        }
+      }
+    }
+  ]
+}
