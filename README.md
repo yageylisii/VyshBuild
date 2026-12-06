@@ -4,7 +4,7 @@
 
 ## Запуск
 
-Нужен Docker с Docker Compose. Из корня проекта выполни:
+Нужен Docker с Docker Compose. Из корня проекта:
 
 ```bash
 docker compose up --build
@@ -12,7 +12,7 @@ docker compose up --build
 
 Открой [Swagger Gateway](http://localhost:8080/swagger). Готовность сервисов можно проверить через [`GET /health`](http://localhost:8080/health). Поле `gatewayStatus` принимает значение `Healthy`, когда оба бизнес-сервиса отвечают.
 
-Для проверки API также можно импортировать [коллекцию Postman](postman/VyshBuild.postman_collection.json). В запросе `Submit Homework` выбери локальный файл из папки [`samples/`](samples/). Коллекция запоминает идентификаторы из ответа на загрузку.
+Для проверки API также можно импортировать [коллекцию Postman](postman/VyshBuild.postman_collection.json). В запросе «Отправка работы на проверку»  локальный файл из папки [`samples/`](samples/). Коллекция запоминает идентификаторы из ответа на загрузку.
 
 Тесты запускаются с .NET 10 SDK:
 
@@ -34,9 +34,9 @@ VYSHBUILD_GATEWAY_URL=http://localhost:8080 dotnet test VyshBuild.slnx
 | File Storing Service (Store) | Принимает и выдаёт файлы. Сохраняет содержимое в локальный Docker volume, метаданные и SHA-256 — в свою базу PostgreSQL. |
 | File Analysis Service (Analyze) | Получает файл из Store, применяет правила проверки и сохраняет сдачу, отчёт и результаты правил в свою базу PostgreSQL. Формирует сводку по заданию. |
 
-В бизнес-сервисах `Host` запускает приложение и настраивает DI, `Presentation` объявляет HTTP-маршруты, `UseCases` содержит прикладные сценарии, `Models` — модели предметной области, а `Infrastructure` — работу с PostgreSQL, файлами и HTTP. Сценарии используют интерфейсы для работы с внешними сервисами. `IDataContext` и LINQ оставлены для запросов к базе по примеру семинара.
+В бизнес-сервисах `Host` запускает приложение и настраивает DI, `Presentation` объявляет HTTP-маршруты, `UseCases` содержит прикладные сценарии, `Models` — модели предметной области, а `Infrastructure` — работу с PostgreSQL, файлами и HTTP. Шлюз состоит из четырёх проектов (`Host`, `Presentation`, `UseCases`, `Infrastructure`). Его сценарии координируют работу внутренних сервисов, поэтому собственной базы и проекта `Models` у шлюза нет.
 
-В основу легли структура ASP.NET Core и Minimal API из семинара 9, `IDataContext` и настройка миграций из семинара 10, HTTP-клиенты Refit и Compose с отдельной базой для каждого сервиса из семинара 11. Тесты используют xUnit и NSubstitute по примеру семинара 4.
+Оба бизнес-сервиса читают данные через `IDataContext` и LINQ. В Analyze интерфейс `ISubmissionWriter` отделяет запись от чтения, а его реализация `SubmissionWriter` сохраняет сдачу и отчёт в одной транзакции. В Store метод `IDataContext.SaveFileAsync` записывает метаданные файла в явной транзакции PostgreSQL.
 
 ## Как проходит сдача
 
@@ -44,15 +44,35 @@ VYSHBUILD_GATEWAY_URL=http://localhost:8080 dotnet test VyshBuild.slnx
 2. Gateway отправляет файл в Store через `POST /files`. Store возвращает `artifactId` после записи файла и метаданных.
 3. Gateway вызывает у Analyze `POST /submissions/analyze`, передавая имя, задание и `artifactId`. Analyze запрашивает у Store `GET /files/{id}` и `GET /files/{id}/download`.
 4. Analyze запускает эвристику. Затем он назначает следующий номер попытки внутри транзакции PostgreSQL. На время записи транзакция блокирует выдачу номеров по тому же заданию. Сдача и отчёт сохраняются вместе. Регистр имени студента не влияет на номер попытки и группировку в сводке.
-5. Gateway отвечает `201 Created` и возвращает `submissionId`, `reportId`, `artifactId`, результаты правил и ссылки на HTML-карточку и скачивание. Итог проверки находится в полях `status` и `isSuccess`. Статус `Failed` означает, что работу приняли, а проверка выявила ошибки.
+5. Gateway отвечает `201 Created`. В объекте `submission` находятся `submissionId`, `reportId`, `artifactId`, итог проверки (`status`, `isSuccess`) и результаты правил (`checks`). Поля `reportCardUrl` и `downloadArtifactUrl` находятся на верхнем уровне ответа. Статус `Failed` означает, что работу приняли, а проверка выявила ошибки.
 
-Преподаватель запрашивает `GET /assignments/{assignmentId}/reports` для JSON или `GET /assignments/{assignmentId}/dashboard` для HTML. Для просмотра только последней попытки каждого студента доступен параметр `latestOnly=true`. Отдельный отчёт доступен по `GET /reports/{id}`, а его HTML-карточка — по `GET /reports/{id}/card`.
+## Маршруты Gateway
+
+| Маршрут | Назначение |
+|---|---|
+| `POST /submissions` | Загрузить файл и получить результат проверки |
+| `POST /submissions/reanalyze` | Проверить сохранённый файл по `artifactId` |
+| `GET /submissions` | Получить список сдач с фильтрами `assignmentId` и `studentName` |
+| `GET /submissions/{id}` | Получить сведения о сдаче и отчёт по идентификатору сдачи |
+| `GET /reports/{id}` | Получить отчёт в JSON по идентификатору отчёта |
+| `GET /reports/{id}/card` | Открыть HTML-карточку отчёта |
+| `GET /assignments/{assignmentId}/reports` | Получить сводку по заданию в JSON |
+| `GET /assignments/{assignmentId}/dashboard` | Открыть сводку по заданию в HTML |
+| `GET /files/{id}` | Получить метаданные файла по `artifactId` |
+| `GET /files/{id}/download` | Скачать файл по `artifactId` |
+| `GET /health` | Проверить доступность Gateway, Store и Analyze |
+
+Оба маршрута сводки принимают `latestOnly=true`, чтобы показать только последнюю попытку каждого студента.
 
 ## Сбои и восстановление
 
 - **Store недоступен при загрузке.** Gateway возвращает `503` с `targetService: FileStoringService`. Запрос на анализ не выполняется. После восстановления Store загрузку можно повторить.
-- **Analyze недоступен после загрузки.** Gateway возвращает `503` и `savedArtifactId`. После восстановления Analyze отправь `POST /submissions/reanalyze` с JSON, содержащим `studentName`, `assignmentId` и `artifactId` из ответа. Повторно прикладывать файл не нужно. Успешный повтор создаёт сдачу и отчёт.
+- **Analyze недоступен после загрузки.** Gateway возвращает `503` и `savedArtifactId`. После восстановления Analyze отправь `POST /submissions/reanalyze` с `studentName` и `assignmentId`, передав значение `savedArtifactId` из ответа в поле `artifactId` тела запроса. Повторно прикладывать файл не нужно. Успешный повтор создаёт сдачу и отчёт.
 - **Загрузка прервана или Store не дошёл до фиксации метаданных.** Store пытается убрать временный или уже записанный файл. Если связь с БД потеряна во время фиксации, файл сохраняется, поскольку запись метаданных могла завершиться успешно.
+
+При недоступности **Store** маршруты `GET /assignments/{assignmentId}/reports`, `GET /reports/{id}` и `GET /reports/{id}/card` по-прежнему возвращают `200 OK` для существующих данных, поскольку Analyze читает их из своей БД. `GET /files/{id}/download` и `POST /submissions/reanalyze` возвращают `503`.
+
+При недоступности **Analyze** запросы отчётов и сводки возвращают `503`. Скачивание существующего файла через `GET /files/{id}/download` по-прежнему возвращает `200 OK`, пока Store доступен. В обоих случаях `GET /health` отвечает `200 OK` с полем `"gatewayStatus": "Degraded"` в JSON.
 
 ## Что проверяет анализатор
 
@@ -68,8 +88,12 @@ VYSHBUILD_GATEWAY_URL=http://localhost:8080 dotnet test VyshBuild.slnx
 
 Хотя бы одна проваленная проверка уровня `Error` даёт итог `Failed`. Предупреждения сохраняются в деталях отчёта. Проверка оценивает признаки проекта по структуре и именам файлов. Валидность кода и его фактическая собираемость требуют отдельного запуска сборки.
 
-Для демонстрации подойдут `samples/good-csharp-project.zip` и `samples/good-python-project.zip` для `Passed`, `samples/readme-only.zip` и `samples/empty-file.zip` для `Failed`. Чтобы показать обработку сбоя, останови Analyze командой `docker compose stop file-analysis-service`, отправь работу, запусти сервис через `docker compose start file-analysis-service` и повтори проверку по `savedArtifactId`.
+Для демонстрации подойдут `samples/good-csharp-project.zip` и `samples/good-python-project.zip` для `Passed`, `samples/readme-only.zip` и `samples/empty-file.zip` для `Failed`.
 
 ## Использование ИИ
 
-Codex сверил проект с ТЗ и семинарскими примерами, выявил ошибки валидации и параллельной нумерации. В этой доработке Codex изменил код Gateway, Analyze и Store, добавил тесты и подготовил README. Историю ручных изменений первоначальной реализации следует уточнить у автора перед сдачей.
+Визуализация отчетов через HTML-карточки - написание HTML кода
+
+Помощь с docker-compose
+
+Генерация тестовых данных для json файла для postman
